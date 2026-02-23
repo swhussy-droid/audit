@@ -1,0 +1,237 @@
+
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Switreco Data Reality Audit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #ffffff; color: #1c2434; overflow-x: hidden; }
+        .perspective-2000 { perspective: 2000px; }
+        .card { transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1); transform-style: preserve-3d; min-height: 580px; width: 100%; position: relative; }
+        .card.is-flipped { transform: rotateY(180deg); }
+        .card-face { backface-visibility: hidden; position: absolute; width: 100%; height: 100%; border-radius: 2.5rem; border: 1px solid #e2e8f0; background: white; display: flex; flex-direction: column; }
+        .card-front { padding: 3rem; align-items: center; justify-content: center; text-align: center; }
+        .card-back { transform: rotateY(180deg); padding: 2.5rem; }
+        .coral { color: #df7b6b; }
+        .bg-coral { background-color: #df7b6b; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+        .star.active { fill: #df7b6b; color: #df7b6b; }
+        .star { color: #e2e8f0; cursor: pointer; transition: transform 0.2s; }
+        .star:hover { transform: scale(1.2); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="w-full px-8 py-6 flex justify-between items-center border-b border-gray-100 sticky top-0 bg-white z-50">
+        <div class="text-2xl font-black tracking-tight">SWITRECO<span class="coral">.</span></div>
+        <div id="stepCounter" class="text-[10px] font-black uppercase tracking-widest text-gray-400">Schritt 1 / 12</div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col items-center justify-center p-6 max-w-4xl mx-auto w-full">
+        <div class="w-full perspective-2000">
+            <div id="mainCard" class="card">
+                
+                <!-- FRONT: Die Frage -->
+                <div class="card-face card-front shadow-sm cursor-pointer" onclick="flipCard(true)">
+                    <div class="text-[10px] font-black uppercase tracking-[0.3em] mb-6 opacity-30">Audit Phase</div>
+                    <h2 id="qTitle" class="text-3xl md:text-5xl font-black mb-8 leading-tight text-center">Willkommen...</h2>
+                    <div class="w-12 h-1 bg-gray-100 mb-8 rounded-full"></div>
+                    <p id="qWhy" class="text-gray-400 italic text-sm text-center max-w-sm mb-10 leading-relaxed"></p>
+                    <div class="flex items-center gap-3 font-bold text-xs uppercase tracking-widest">
+                        <span>Details erfassen</span>
+                        <span class="coral text-xl">→</span>
+                    </div>
+                </div>
+
+                <!-- BACK: Die Eingabe -->
+                <div class="card-face card-back shadow-2xl">
+                    <div class="flex justify-between items-center mb-8">
+                        <div>
+                            <span class="text-[10px] font-black uppercase tracking-widest text-gray-300 block">Konfiguration</span>
+                            <span class="text-xs font-bold">Bitte wählen:</span>
+                        </div>
+                        <button onclick="flipCard(false)" class="text-[10px] font-black uppercase coral">Zur Frage</button>
+                    </div>
+
+                    <div id="inputArea" class="flex-1 overflow-y-auto pr-2 custom-scrollbar space-y-6">
+                        <!-- Dynamischer Content -->
+                    </div>
+
+                    <div class="mt-8 flex gap-4">
+                        <button id="prevBtn" onclick="prevStep()" class="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center hover:bg-gray-100 transition-all border border-gray-100">
+                            ←
+                        </button>
+                        <button id="nextBtn" onclick="nextStep()" class="flex-1 h-14 rounded-full bg-[#1c2434] text-white font-black text-xs tracking-widest uppercase shadow-xl hover:scale-[1.02] transition-all">
+                            Bestätigen
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Google Form Hidden Submission -->
+    <form id="googleForm" style="display:none;" target="hidden_iframe" method="POST">
+        <input type="hidden" name="entry.2101020780" id="g_scope">
+        <input type="hidden" name="entry.1497824965" id="g_levers">
+        <input type="hidden" name="entry.227811366" id="g_problems">
+        <input type="hidden" name="entry.917101569" id="g_tools">
+        <input type="hidden" name="entry.873484689" id="g_quality">
+        <input type="hidden" name="entry.1997119453" id="g_outputs">
+        <input type="hidden" name="entry.1007442891" id="g_vision">
+    </form>
+    <iframe name="hidden_iframe" id="hidden_iframe" style="display:none;"></iframe>
+
+    <script>
+        // --- CONFIG ---
+        const FORM_ACTION = "https://docs.google.com/forms/u/0/d/e/1FAIpQLSdAaFo0CDzD4b2KkL4hDWASHQBgO2glKg9xg-NGpijjhvIY3w/formResponse";
+        
+        const FLOW = [
+            { id: 'welcome', title: 'Willkommen zum Audit', why: 'Dieser Check versteht Ihre Struktur und macht Produktivität sichtbar.', options: ['Unternehmen', 'Pilot-Prozess', 'Beides'], multi: false },
+            { id: 'levers', title: 'Erfolgs-Hebel?', why: 'Welche Entscheidungen beeinflussen Ihren Umsatz am meisten?', options: ['Vertrieb', 'Pricing', 'Kosten', 'Personal', 'Strategie'], multi: true, deep: 'Spezifisches Beispiel?' },
+            { id: 'problems', title: 'Unsicherheiten?', why: 'Wo entstehen Reibungsverluste bei Entscheidungen?', options: ['Fehlende Daten', 'Widersprüche', 'Bauchgefühl', 'Abhängigkeiten'], multi: true, deep: 'Grösste Hürde?' },
+            { id: 'info', title: 'Informationsfluss?', why: 'Wie gelangen Sie heute an relevante Informationen?', options: ['Suche', 'Fragen', 'Excel', 'Automatisiert'], multi: true },
+            { id: 'tools', title: 'Tool-Landschaft', why: 'Welche Systeme nutzen Sie primär für die Arbeit?', options: ['CRM', 'ERP', 'Excel', 'Internet-Suche', 'AI Tools', 'Messenger'], multi: true },
+            { id: 'quality', title: 'Datenqualität', why: 'Wie sehr vertrauen Sie Ihren Zahlen?', metrics: ['Vertrauen', 'Aktualität', 'Vollständigkeit'], type: 'quality' },
+            { id: 'productivity', title: 'Zeitfresser?', why: 'Wo verliert das Team am meisten Zeit?', options: ['Datensuche', 'Eingabe', 'Abstimmung', 'Doppelarbeit'], multi: true },
+            { id: 'automation', title: 'Status AI/Automation', why: 'Wie fortgeschritten ist Ihre aktuelle Nutzung?', options: ['Keine', 'Experimente', 'Einzellösungen', 'Breite Nutzung'], multi: false },
+            { id: 'outputs', title: 'Form der Outputs?', why: 'In welcher Form liegen Ihre Endresultate oder Berichte vor?', options: ['PDF', 'Excel/Tabellen', 'E-Mail Text', 'Präsentation', 'Software-Dashboard'], multi: true, deep: 'Spezielles Format benötigt?' },
+            { id: 'control', title: 'Kontrollpunkte', why: 'Wo ist menschliche Kontrolle unverzichtbar?', options: ['Freigaben', 'Budget', 'Kundenkontakt', 'Strategie'], multi: true },
+            { id: 'focus', title: 'Erster Fokus', why: 'Welchen Prozess strukturieren wir zuerst?', options: ['Sales', 'Hiring', 'Reporting', 'Projekte'], multi: false },
+            { id: 'vision', title: 'Zukunftsbild', why: 'Wie sieht der perfekte Arbeitsalltag aus?', type: 'vision' }
+        ];
+
+        let currentIdx = 0;
+        let data = {
+            quality_Vertrauen: 0,
+            quality_Aktualität: 0,
+            quality_Vollständigkeit: 0,
+            v0: '', v1: '', v2: ''
+        };
+
+        function flipCard(state) {
+            document.getElementById('mainCard').classList.toggle('is-flipped', state);
+        }
+
+        function render() {
+            const step = FLOW[currentIdx];
+            document.getElementById('qTitle').innerText = step.title;
+            document.getElementById('qWhy').innerText = `"${step.why}"`;
+            document.getElementById('stepCounter').innerText = `Schritt ${currentIdx + 1} / ${FLOW.length}`;
+            
+            const area = document.getElementById('inputArea');
+            area.innerHTML = '';
+
+            if (step.type === 'quality') {
+                step.metrics.forEach(m => {
+                    const div = document.createElement('div');
+                    div.className = "bg-gray-50 p-4 rounded-2xl mb-4";
+                    div.innerHTML = `<span class="text-[9px] font-black uppercase text-gray-400 block mb-2">${m}</span>`;
+                    const stars = document.createElement('div');
+                    stars.className = "flex gap-2";
+                    for(let i=1; i<=5; i++) {
+                        const s = document.createElement('span');
+                        s.innerHTML = "★";
+                        s.className = `star text-2xl ${(data[step.id+'_'+m] >= i) ? 'active' : ''}`;
+                        s.onclick = () => { data[step.id+'_'+m] = i; render(); };
+                        stars.appendChild(s);
+                    }
+                    div.appendChild(stars);
+                    area.appendChild(div);
+                });
+            } else if (step.type === 'vision') {
+                ['Entscheidungen...', 'Datenzugriff...', 'Mein Alltag...'].forEach((label, i) => {
+                    area.innerHTML += `<div class="mb-4"><label class="text-[9px] font-black uppercase text-gray-400 ml-1">${label}</label>
+                    <input class="w-full bg-gray-50 p-4 rounded-xl mt-1 text-sm font-bold outline-none border-2 border-transparent focus:border-coral/20" onchange="data['v'+${i}] = this.value" value="${data['v'+i]||''}"></div>`;
+                });
+            } else {
+                step.options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    const isSel = step.multi ? (data[step.id]||[]).includes(opt) : data[step.id] === opt;
+                    btn.className = `px-6 py-4 rounded-2xl font-bold text-xs border-2 transition-all mr-2 mb-2 ${isSel ? 'bg-coral text-white border-transparent' : 'bg-white text-gray-500 border-gray-100'}`;
+                    btn.innerText = opt;
+                    btn.onclick = () => {
+                        if(step.multi) {
+                            let list = data[step.id] || [];
+                            data[step.id] = list.includes(opt) ? list.filter(x => x!==opt) : [...list, opt];
+                        } else { data[step.id] = opt; }
+                        render();
+                    };
+                    area.appendChild(btn);
+                });
+            }
+
+            if (step.deep) {
+                const deepDiv = document.createElement('div');
+                deepDiv.className = "mt-4 pt-4 border-t border-gray-50";
+                deepDiv.innerHTML = `<label class="text-[9px] font-black uppercase text-gray-400 ml-1">${step.deep}</label>
+                <textarea class="w-full bg-gray-50 p-4 rounded-xl mt-2 text-sm outline-none resize-none" placeholder="Details eingeben...">${data[step.id+'_text']||''}</textarea>`;
+                deepDiv.querySelector('textarea').onchange = (e) => { data[step.id+'_text'] = e.target.value; };
+                area.appendChild(deepDiv);
+            }
+
+            document.getElementById('prevBtn').style.opacity = currentIdx === 0 ? "0" : "1";
+            document.getElementById('prevBtn').style.pointerEvents = currentIdx === 0 ? "none" : "auto";
+            document.getElementById('nextBtn').innerText = currentIdx === FLOW.length - 1 ? "AUDIT ABSCHLIESSEN" : "BESTÄTIGEN";
+        }
+
+        function nextStep() {
+            if(currentIdx < FLOW.length - 1) {
+                currentIdx++;
+                flipCard(false);
+                setTimeout(render, 300);
+            } else {
+                submit();
+            }
+        }
+
+        function prevStep() {
+            if(currentIdx > 0) { 
+                currentIdx--; 
+                flipCard(false); 
+                setTimeout(render, 300); 
+            }
+        }
+
+        function submit() {
+            const btn = document.getElementById('nextBtn');
+            btn.innerText = "SENDET...";
+            btn.disabled = true;
+
+            const form = document.getElementById('googleForm');
+            form.action = FORM_ACTION;
+            
+            // Zuordnung der Daten zu den korrekten Google Form Entry IDs
+            document.getElementById('g_scope').value = data.welcome || '';
+            document.getElementById('g_levers').value = (data.levers||[]).join(', ') + " | Info-Flow: " + (data.info||[]).join(', ') + " | Text: " + (data.levers_text||'');
+            document.getElementById('g_problems').value = (data.problems||[]).join(', ');
+            document.getElementById('g_tools').value = (data.tools||[]).join(', ');
+            document.getElementById('g_quality').value = `V:${data.quality_Vertrauen}, A:${data.quality_Aktualität}, Vol:${data.quality_Vollständigkeit} | Automation: ${data.automation}`;
+            document.getElementById('g_outputs').value = (data.outputs||[]).join(', ') + " | Focus: " + (data.focus||'') + " | Text: " + (data.outputs_text||'');
+            document.getElementById('g_vision').value = `Entscheidungen: ${data.v0} | Daten: ${data.v1} | Alltag: ${data.v2} | Zeitfresser: ${(data.productivity||[]).join(', ')}`;
+
+            form.submit();
+
+            // Erfolgsmeldung anzeigen
+            setTimeout(() => {
+                document.body.innerHTML = `
+                    <div class="min-h-screen flex flex-col items-center justify-center p-12 text-center">
+                        <div class="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-8 text-3xl coral shadow-inner">✓</div>
+                        <h1 class="text-4xl font-black mb-6">Analyse eingereicht.</h1>
+                        <p class="text-gray-500 max-w-md text-lg leading-relaxed">Vielen Dank für Ihre Zeit. Wir analysieren Ihre Antworten und melden uns mit den nächsten Schritten <b>direkt und professionell</b> bei Ihnen.</p>
+                        <button onclick="location.reload()" class="mt-10 px-8 py-4 rounded-full bg-[#1c2434] text-white font-black text-xs tracking-widest hover:scale-105 transition-transform uppercase">Neues Audit starten</button>
+                    </div>
+                `;
+            }, 1500);
+        }
+
+        render();
+    </script>
+</body>
+</html>
